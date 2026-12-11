@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document Extraction Studio · Multi-Format Extractor</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+    <header class="top-nav">
+        <div class="nav-inner">
+            <div class="brand-group">
+                <button
+                    type="button"
+                    id="sidebar-toggle"
+                    class="icon-btn mobile-only"
+                    aria-label="Toggle data folder sidebar"
+                    aria-expanded="false"
+                >
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 6h18M3 12h18M3 18h18" stroke-linecap="round"/>
+                    </svg>
+                </button>
+                <div class="brand-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                        <line x1="8" y1="13" x2="16" y2="13"/>
+                        <line x1="8" y1="17" x2="13" y2="17"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="brand-title">Document Extraction Studio</h1>
+                    <p class="brand-subtitle">Stage A · Multi-Format Text Extraction &amp; Deduplication</p>
+                </div>
+            </div>
+            <div class="nav-meta">
+                <span class="pill-badge" id="nav-file-count">{{ files|length }} Files in data/</span>
+            </div>
+        </div>
+    </header>
+
+    <div class="app-shell">
+        <aside class="sidebar" id="sidebar" aria-label="Supported files repository in data folder">
+            <div class="sidebar-header">
+                <div>
+                    <h2 class="sidebar-title">data/ Repository</h2>
+                    <p class="sidebar-caption">Click any file to extract text</p>
+                </div>
+                <button type="button" id="scan-all-btn" class="btn btn-secondary btn-sm">
+                    Scan All
+                </button>
+            </div>
+
+            <div class="sidebar-search">
+                <input
+                    type="search"
+                    id="file-filter"
+                    class="input-control"
+                    placeholder="Filter files by name or type..."
+                    aria-label="Filter files in data folder"
+                >
+            </div>
+
+            <div id="scan-summary" class="scan-summary hidden" role="status"></div>
+
+            <ul class="file-list" id="file-list">
+                {% for item in files %}
+                <li>
+                    <button
+                        type="button"
+                        class="file-item{% if initial_result and initial_result.filename == item.name %} active{% endif %}"
+                        data-filename="{{ item.name }}"
+                    >
+                        <span class="file-item-name" title="{{ item.name }}">{{ item.name }}</span>
+                        <span class="file-item-size">{{ (item.size_bytes / 1024)|round(1) }} KB</span>
+                    </button>
+                </li>
+                {% else %}
+                <li class="file-list-empty">No supported files found in data/.</li>
+                {% endfor %}
+            </ul>
+        </aside>
+
+        <div class="sidebar-backdrop hidden" id="sidebar-backdrop"></div>
+
+        <main class="main-content">
+            <section class="card upload-card" aria-labelledby="upload-heading">
+                <div class="card-header">
+                    <div>
+                        <h2 id="upload-heading" class="card-title">Upload Document or Media</h2>
+                        <p class="card-description">
+                            Saves the file into <code>data/</code> and extracts deduplicated text (PDF, Word, PPT, Excel, XML/HTML, Images, Video/Audio, ZIP).
+                        </p>
+                    </div>
+                    <span class="limit-note">Max {{ max_upload_mb }} MB</span>
+                </div>
+
+                <form id="upload-form" class="dropzone" enctype="multipart/form-data">
+                    <input
+                        type="file"
+                        id="pdf-input"
+                        name="file"
+                        class="sr-only"
+                    >
+                    <div class="dropzone-content">
+                        <div class="dropzone-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                <polyline points="17 8 12 3 7 8"/>
+                                <line x1="12" y1="3" x2="12" y2="15"/>
+                            </svg>
+                        </div>
+                        <p class="dropzone-primary">Drag and drop any supported file here, or</p>
+                        <button type="button" id="choose-file-btn" class="btn btn-primary">
+                            Select File
+                        </button>
+                        <p class="dropzone-hint">
+                            Supports PDF (with Urdu/English OCR), Word (.doc/.docx/.odt/.rtf), PowerPoint (.ppt/.pptx/.odp), Excel/CSV (.xls/.xlsx/.ods/.csv), XML/HTML/JSON/Text, Images, Video/Audio, and ZIP archives.
+                        </p>
+                    </div>
+                </form>
+
+                <div id="status-banner" class="status-banner hidden" role="status" aria-live="polite"></div>
+            </section>
+
+            <section class="stats-grid" aria-label="Extraction metrics">
+                <article class="stat-card">
+                    <span class="stat-label">File</span>
+                    <strong class="stat-value" id="meta-filename">—</strong>
+                </article>
+                <article class="stat-card">
+                    <span class="stat-label">Status</span>
+                    <strong class="stat-value" id="meta-status">Ready</strong>
+                </article>
+                <article class="stat-card">
+                    <span class="stat-label">Pages / Sections</span>
+                    <strong class="stat-value" id="meta-pages">0</strong>
+                </article>
+                <article class="stat-card">
+                    <span class="stat-label">Characters</span>
+                    <strong class="stat-value" id="meta-chars">0</strong>
+                </article>
+            </section>
+
+            <section class="card viewer-card" aria-labelledby="viewer-heading">
+                <div class="viewer-header">
+                    <div>
+                        <h2 id="viewer-heading" class="card-title">Extracted Text</h2>
+                        <p class="card-description" id="viewer-subtitle">
+                            Upload a file or choose an existing file from the <code>data/</code> repository.
+                        </p>
+                    </div>
+                    <div class="viewer-controls">
+                        <div class="segmented-control" role="group" aria-label="Text display mode">
+                            <button type="button" id="mode-combined" class="seg-btn active">Combined</button>
+                            <button type="button" id="mode-pages" class="seg-btn">Section-by-Section</button>
+                        </div>
+                        <button type="button" id="wrap-toggle-btn" class="btn btn-secondary btn-sm active" aria-pressed="true">
+                            Wrap Lines
+                        </button>
+                        <button type="button" id="copy-text-btn" class="btn btn-secondary btn-sm" disabled>
+                            Copy Text
+                        </button>
+                    </div>
+                </div>
+
+                <div class="viewer-body">
+                    <div id="viewer-empty" class="viewer-empty">
+                        <p>No file extracted yet.</p>
+                        <span>Select or drop a supported file above to inspect its deduplicated extracted text.</span>
+                    </div>
+                    <pre id="raw-text-output" class="raw-text-output wrap-enabled hidden" dir="auto" tabindex="0"></pre>
+                    <div id="page-list-output" class="page-list-output hidden"></div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        window.__INITIAL_RESULT__ = {{ initial_result | tojson if initial_result else "null" }};
+    </script>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
